@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contract Inconsistency Finder</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        header {
+            background: #0f172a;
+            color: white;
+            padding: 24px;
+            border-radius: 12px 12px 0 0;
+            margin-bottom: 0;
+        }
+        
+        header h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+        
+        .header-meta {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+        
+        .header-meta span {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+        }
+        
+        .main-card {
+            background: white;
+            border-radius: 0 0 12px 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+        
+        .content {
+            padding: 32px;
+        }
+        
+        .input-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .form-group label {
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        
+        .form-group textarea {
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 14px;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            resize: vertical;
+            min-height: 200px;
+            transition: border-color 0.2s;
+        }
+        
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 32px;
+            align-items: center;
+        }
+        
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 28px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        
+        button:hover:not(:disabled) {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(102, 126, 234, 0.3);
+        }
+        
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        .hint-text {
+            color: #64748b;
+            font-size: 13px;
+            margin-left: 8px;
+        }
+        
+        .output-section {
+            display: none;
+        }
+        
+        .output-section.visible {
+            display: block;
+        }
+        
+        .output-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 20px;
+        }
+        
+        .diff-container {
+            background: #f8fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+        
+        .diff-item {
+            padding: 20px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        .diff-item:last-child {
+            border-bottom: none;
+        }
+        
+        .diff-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+        
+        .diff-type {
+            font-weight: 600;
+            color: #0f172a;
+            font-size: 14px;
+        }
+        
+        .risk-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        
+        .risk-critical {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        
+        .risk-high {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        
+        .risk-medium {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+        
+        .risk-low {
+            background: #dcfce7;
+            color: #166534;
+        }
+        
+        .diff-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        
+        .diff-column {
+            background: white;
+            padding: 14px;
+            border-radius: 6px;
+            border-left: 4px solid #cbd5e1;
+        }
+        
+        .diff-column.template {
+            border-left-color: #93c5fd;
+        }
+        
+        .diff-column.actual {
+            border-left-color: #fbbf24;
+        }
+        
+        .diff-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .diff-text {
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 12px;
+            line-height: 1.6;
+            color: #334155;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        
+        .diff-description {
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid #e2e8f0;
+            font-size: 13px;
+            color: #475569;
+            line-height: 1.6;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #64748b;
+        }
+        
+        .spinner {
+            display: inline-block;
+            width: 32px;
+            height: 32px;
+            border: 4px solid #e2e8f0;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-bottom: 16px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .error-box {
+            background: #fee2e2;
+            border: 2px solid #fca5a5;
+            border-radius: 8px;
+            padding: 16px;
+            color: #991b1b;
+            margin-bottom: 20px;
+        }
+        
+        .error-box strong {
+            display: block;
+            margin-bottom: 8px;
+        }
+        
+        footer {
+            text-align: center;
+            color: #cbd5e1;
+            font-size: 12px;
+            margin-top: 32px;
+            padding: 20px;
+            background: #0f172a;
+            border-radius: 8px;
+        }
+        
+        footer a {
+            color: #6366f1;
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+        
+        footer a:hover {
+            color: #818cf8;
+        }
+        
+        @media (max-width: 768px) {
+            .input-section {
+                grid-template-columns: 1fr;
+            }
+            
+            .diff-content {
+                grid-template-columns: 1fr;
+            }
+            
+            header h1 {
+                font-size: 22px;
+            }
+            
+            .content {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Contract Inconsistency Finder</h1>
+            <div class="header-meta">
+                <span>Legal & Compliance</span>
+                <span>Contract Review</span>
+            </div>
+        </header>
+        
+        <div class="main-card">
+            <div class="content">
+                <div class="input-section">
+                    <div class="form-group">
+                        <label for="templateText">Standard Template Section</label>
+                        <textarea id="templateText" placeholder="Paste the standard contract template section here...">LIMITATION OF LIABILITY
+
+In no event shall either party be liable to the other party for any indirect, incidental, special, or consequential damages, including lost profits, loss of data, or business interruption, regardless of the form of action or the basis of the claim, even if such party has been advised of the possibility of such damages.
+
+The total liability of either party under this Agreement shall not exceed the fees paid by Client to Provider in the twelve (12) months immediately preceding the event giving rise to liability.
+
+This limitation applies to all claims, whether arising from breach of contract, tort, or otherwise.</textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="actualText">Actual Contract Section</label>
+                        <textarea id="actualText" placeholder="Paste the actual contract section to review...">LIMITATION OF LIABILITY AND INDEMNIFICATION
+
+The Provider shall be liable for all direct and indirect damages resulting from any breach or negligence, without limitation.
+
+Client assumes responsibility for all losses, including consequential and punitive damages, regardless of cause. The aggregate liability cap is set at three (3) times the monthly fees.
+
+Provider is indemnified against all claims arising from Client's use of the Service, including intellectual property infringement and data breaches.
+
+This clause supersedes all prior liability arrangements.</textarea>
+                    </div>
+                </div>
+                
+                <div class="button-group">
+                    <button onclick="analyzeContract()">Analyze Differences</button>
+                    <span class="hint-text">Try it →</span>
+                </div>
+                
+                <div class="output-section" id="outputSection">
+                    <div class="output-title">Risk Analysis Report</div>
+                    <div id="resultsContainer"></div>
+                </div>
+                
+                <div class="loading" id="loadingState" style="display: none;">
+                    <div class="spinner"></div>
+                    <p>Analyzing contract sections...</p>
+                </div>
+            </div>
+        </div>
+        
+        <footer>
+            Powered by Bharat AI · connect <a href="mailto:atulmca@yahoo.com">atulmca@yahoo.com</a>
+        </footer>
+    </div>
+    
+    <script>
+        async function analyzeContract() {
+            const templateText = document.getElementById('templateText').value.trim();
+            const actualText = document.getElementById('actualText').value.trim();
+            const outputSection = document.getElementById('outputSection');
+            const resultsContainer = document.getElementById('resultsContainer');
+            const loadingState = document.getElementById('loadingState');
+            
+            if (!templateText || !actualText) {
+                alert('Please fill in both contract sections');
+                return;
+            }
+            
+            outputSection.classList.remove('visible');
+            loadingState.style.display = 'block';
+            resultsContainer.innerHTML = '';
+            
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        model: 'claude-haiku-4-5-20251001',
+                        messages: [
+                            {
+                                role: 'user',
+                                content: `You are a contract review expert. Compare the following standard template section with the actual contract section. Identify all deviations, missing clauses, and altered liability language.
+
+For each issue found, provide:
+1. Issue type (Deviation / Missing Clause / Altered Liability)
+2. Risk rating (Critical / High / Medium / Low)
+3. Template text (what should be there)
+4. Actual text (what is actually there)
+5. Description of the problem and its business impact
+
+Format your response as a clear, structured list. Be thorough and identify all inconsistencies.
+
+STANDARD TEMPLATE:
+${templateText}
+
+ACTUAL CONTRACT:
+${actualText}
+
+Provide a detailed comparison highlighting all risks and inconsistencies.`
+                            }
+                        ]
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`API error: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                const analysisText = data.content[0].text;
+                
+                loadingState.style.display = 'none';
+                renderAnalysis(analysisText, templateText, actualText);
+                outputSection.classList.add('visible');
+            } catch (error) {
+                loadingState.style.display = 'none';
+                resultsContainer.innerHTML = `<div class="error-box"><strong>Analysis Error:</strong> ${error.message}</div>`;
+                outputSection.classList.add('visible');
+            }
+        }
+        
+        function renderAnalysis(analysisText, templateText, actualText) {
+            const resultsContainer = document.getElementById('resultsContainer');
+            resultsContainer.innerHTML = '';
+            
+            const lines = analysisText.split('\n');
+            let currentIssue = null;
+            let issueCount = 0;
+            
+            lines.forEach((line) => {
+                const trimmed = line.trim();
+                
+                if (!trimmed) return;
+                
+                const typeMatch = trimmed.match(/(?:Issue Type|Type)[:\s]*(.+?)(?:\s*[-–]|$)/i);
+                const riskMatch = trimmed.match(/(?:Risk|Risk Rating|Risk Level)[:\s]*(\w+)/i);
+                
+                if (typeMatch || riskMatch || /^\d+\.|^[-*]\s+(?:Deviation|Missing|Altered)/i.test(trimmed)) {
+                    if (currentIssue) {
+                        issueCount++;
+                        resultsContainer.appendChild(createIssueElement(currentIssue));
+                    }
+                    
+                    currentIssue = {
+                        type: typeMatch ? typeMatch[1].trim() : 'Issue',
+                        risk: riskMatch ? riskMatch[1].trim() : 'Medium',
+                        lines: [trimmed]
+                    };
+                } else if (currentIssue) {
+                    currentIssue.lines.push(trimmed);
+                }
+            });
+            
+            if (currentIssue) {
+                issueCount++;
+                resultsContainer.appendChild(createIssueElement(currentIssue));
+            }
+            
+            if (issueCount === 0) {
+                resultsContainer.innerHTML = '<div style="padding: 20px; text-align: center; color: #64748b;">No significant deviations found.</div>';
+            }
+        }
+        
+        function createIssueElement(issue) {
+            const div = document.createElement('div');
+            div.className = 'diff-item';
+            
+            const fullText = issue.lines.join('\n');
+            const riskClass = `risk-${getRiskClass(issue.risk)}`;
+            
+            const templateMatch = fullText.match(/(?:template|should|standard)[:\s]*(.+?)(?=(?:actual|is|current|\n|$))/is);
+            const actualMatch = fullText.match(/(?:actual|is|current|found)[:\s]*(.+?)(?=(?:description|impact|note|\n\n|$))/is);
+            const descMatch = fullText.match(/(?:description|impact|note)[:\s]*(.+?)$/is);
+            
+            const templateText = templateMatch ? templateMatch[1].trim() : 'Not specified';
+            const actualText = actualMatch ? actualMatch[1].trim() : 'Not specified';
+            const description = descMatch ? descMatch[1].trim() : fullText;
+            
+            div.innerHTML = `
+                <div class="diff-header">
+                    <span class="diff-type">${escapeHtml(issue.type)}</span>
+                    <span class="risk-badge ${riskClass}">${escapeHtml(issue.risk.toUpperCase())} RISK</span>
+                </div>
+                <div class="diff-content">
+                    <div class="diff-column template">
+                        <div class="diff-label">Template (Expected)</div>
+                        <div class="diff-text">${escapeHtml(templateText)}</div>
+                    </div>
+                    <div class="diff-column actual">
+                        <div class="diff-label">Actual Contract</div>
+                        <div class="diff-text">${escapeHtml(actualText)}</div>
+                    </div>
+                </div>
+                <div class="diff-description">${escapeHtml(description)}</div>
+            `;
+            
+            return div;
+        }
+        
+        function getRiskClass(risk) {
+            const lower = risk.toLowerCase();
+            if (lower.includes('critical')) return 'critical';
+            if (lower.includes('high')) return 'high';
+            if (lower.includes('medium')) return 'medium';
+            return 'low';
+        }
+        
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+    </script>
+</body>
+</html>
